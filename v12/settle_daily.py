@@ -26,7 +26,7 @@ def normalize(rows, day, code_key, price_key, volume_key):
     result={}
     for r in rows:
         sym=str(r[code_key]).strip().upper()
-        if not re.fullmatch(r"[0-9]{4}[A-Z]?",sym): continue
+        if not re.fullmatch(r"[0-9]{4,6}[A-Z]?",sym): continue
         try:
             p=Decimal(str(r[price_key]).replace(",","").strip())
             volume=Decimal(str(r[volume_key]).replace(",","").strip())
