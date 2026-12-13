@@ -1,0 +1,23 @@
+name: Mochi official close settlement
+on:
+  schedule:
+    - cron: '20 8,10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mochi-eod
+  cancel-in-progress: false
+jobs:
+  settle:
+    if: ${{ vars.MOCHI_EOD_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect and settle verified official daily prices
+        env:
+          MOCHI_SUPABASE_URL: ${{ vars.MOCHI_SUPABASE_URL }}
+          MOCHI_SERVICE_ROLE_KEY: ${{ secrets.MOCHI_SERVICE_ROLE_KEY }}
+          MOCHI_CLOSED_DAYS: ${{ vars.MOCHI_CLOSED_DAYS }}
+        run: python3 v12/settle_daily.py
