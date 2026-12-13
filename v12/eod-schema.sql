@@ -9,15 +9,15 @@ create table if not exists mochi_private.eod_account(
 );
 alter table mochi_private.eod_account add column if not exists fees_paid numeric(20,2) not null default 0, add column if not exists tax_paid numeric(20,2) not null default 0, add column if not exists short_fees_paid numeric(20,2) not null default 0;
 -- Do not silently reprice pre-fee active orders or holdings.
-do $ begin if exists(select 1 from mochi_private.eod_account where (position is not null and not(position?'entryCosts')) or (pending is not null and not(pending?'held'))) then raise exception 'Legacy active position/order requires explicit migration'; end if; end $;
+do $$ begin if exists(select 1 from mochi_private.eod_account where (position is not null and not(position?'entryCosts')) or (pending is not null and not(pending?'held'))) then raise exception 'Legacy active position/order requires explicit migration'; end if; end $$;
 create or replace function mochi_private.eod_cost_v3(p_action text,p_price numeric,p_qty int,p_side text default null,p_type text default 'stock',p_day date default date '2026-12-13') returns jsonb
-language sql immutable set search_path='' as $
+language sql immutable set search_path='' as $$
  select jsonb_build_object('fee',f,'tax',t,'shortFee',b,'total',f+t+b) from (
  select greatest(case when p_qty<1000 then 1 else 20 end,round(p_price*p_qty*.001425,2)) f,
  case when p_action='short' or (p_action='close' and p_side='long') then round(p_price*p_qty*case when p_type='stock' then .003 when p_type='bond_etf' and p_day<=date '2026-12-31' then 0 else .001 end,2) else 0 end t,
  case when p_action='short' then round(p_price*p_qty*.0008,2) else 0 end b
  ) c
-$;
+$$;
 insert into mochi_private.eod_account(id) values('mochi-public') on conflict do nothing;
 alter table mochi_private.eod_account enable row level security;
 revoke all on mochi_private.eod_account from public,anon,authenticated;
@@ -25,7 +25,7 @@ create or replace function mochi_private.eod_view(a mochi_private.eod_account) r
 language sql stable set search_path='' as $$
  select to_jsonb(a)||jsonb_build_object('available',a.cash-coalesce((a.pending->>'held')::numeric,0),'equity',a.cash+case when a.position is null then 0 else
  (a.position->>'reserve')::numeric+((a.position->>'mark')::numeric-(a.position->>'entry')::numeric)*(a.position->>'qty')::int*case when a.position->>'side'='long' then 1 else -1 end-(mochi_private.eod_cost_v3('close',(a.position->>'mark')::numeric,(a.position->>'qty')::int,a.position->>'side',coalesce(a.position->>'type','stock'),(a.position->>'markDay')::date)->>'total')::numeric end)
-$;
+$$;
 create or replace function public.mochi_eod_state() returns jsonb
 language sql stable security definer set search_path='' as $$
  select mochi_private.eod_view(a) from mochi_private.eod_account a where id='mochi-public'
@@ -91,7 +91,7 @@ begin
    if a.position is not null then
      a.position:=a.position||jsonb_build_object('mark',price,'markDay',p_day);
      pnl:=(price-(a.position->>'entry')::numeric)*(a.position->>'qty')::int*case when a.position->>'side'='long' then 1 else -1 end;
-     net:=pnl-coalesce((a.position->'entryCosts'->>'total')::numeric,0)-(mochi_private.eod_cost_v3('close',price,(a.position->>'qty')::int,a.position->>'side')->>'total')::numeric;
+     net:=pnl-coalesce((a.position->'entryCosts'->>'total')::numeric,0)-(mochi_private.eod_cost_v3('close',price,(a.position->>'qty')::int,a.position->>'side',coalesce(a.position->>'type','stock'),p_day)->>'total')::numeric;
      a.mood:=greatest(5,least(100,75+round(net/(a.position->>'reserve')::numeric*900)))::int;
      msg:='收盤評價 '||sym||' @ '||price;
    else msg:='收盤結算，無部位'; end if;
@@ -126,7 +126,7 @@ begin
  if p_session='open' then update mochi_private.rooms set mood=a.mood,action=case when kind='fill' then 'trade' else action end,version=version+1,updated_at=clock_timestamp() where id='mochi-public'; end if;
  return mochi_private.eod_view(a);
 end;$$;
-revoke all on function public.mochi_eod_state(),public.mochi_eod_queue(text,text,int,numeric),public.mochi_eod_settle(date,text,jsonb,text) from public,anon,authenticated;
+revoke all on function public.mochi_eod_state(),public.mochi_eod_queue(text,text,int,numeric,text),public.mochi_eod_settle(date,text,jsonb,text) from public,anon,authenticated;
 grant execute on function public.mochi_eod_state() to anon,authenticated,service_role;
 grant execute on function public.mochi_eod_queue(text,text,int,numeric,text) to authenticated;
 grant execute on function public.mochi_eod_settle(date,text,jsonb,text) to service_role;
