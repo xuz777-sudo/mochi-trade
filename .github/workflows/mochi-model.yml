@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/mochi-model.yml'
+      - 'modeling/build_candidate.py'
+      - 'modeling/torchmcubes_cpu.py'
 permissions:
   contents: read
 concurrency:
