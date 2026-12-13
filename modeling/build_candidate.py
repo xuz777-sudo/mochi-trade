@@ -15,6 +15,8 @@ fg=fg.resize((round(fg.width*435/max(fg.size)),round(fg.height*435/max(fg.size))
 canvas=Image.new("RGB",(512,512),(128,128,128));canvas.paste(fg,((512-fg.width)//2,(512-fg.height)//2),fg)
 canvas.save(out/"input.png")
 upstream=pathlib.Path(sys.argv[1]).resolve()
+# Upstream does not always create the numbered output directory when --no-remove-bg is used.
+(out/"raw/0").mkdir(parents=True,exist_ok=True)
 subprocess.run([sys.executable,"run.py",str(out/"input.png"),"--device","cpu","--no-remove-bg","--chunk-size","2048","--mc-resolution","128","--model-save-format","glb","--output-dir",str(out/"raw")],cwd=upstream,check=True)
 p=out/"raw/0/mesh.glb"
 scene=trimesh.load(p,force="scene")
