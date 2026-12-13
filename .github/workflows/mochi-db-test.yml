@@ -1,0 +1,33 @@
+name: Mochi V1.3 database checks
+on:
+  push:
+    paths:
+      - 'v12/**'
+      - 'v13/**'
+      - '.github/workflows/mochi-db-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: test_only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test migrations and access control
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f v13/ci-auth-stub.sql -f v12/schema.sql -f v12/eod-schema.sql -f v13/shared-schema.sql -f v13/ci-tests.sql
