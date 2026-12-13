@@ -43,14 +43,14 @@ def main():
     headers={"apikey":key,"Authorization":"Bearer "+key}
     def rpc(name,payload): return request(url+"/rest/v1/rpc/"+name,payload,headers)
     now=dt.datetime.now(ZoneInfo("Asia/Taipei"))
-    if now.hour<16: raise ValueError("Wait until after daily close publication")
     today=now.date()
+    latest_day=today if now.hour>=16 else today-dt.timedelta(days=1)
     # Operator-maintained official closure dates with source URLs. Never infer holidays from stale data.
     closures=json.loads(os.environ.get("MOCHI_CLOSED_DAYS") or "{}")
     if not isinstance(closures,dict): raise ValueError("Invalid official closure map")
     state=rpc("mochi_eod_state",{})
     day=dt.date.fromisoformat(state["cursor"])+dt.timedelta(days=1)
-    while day<=today:
+    while day<=latest_day:
         if day.isoformat() in closures:
             source=closures[day.isoformat()]
             if not isinstance(source,str) or not source.startswith(("https://www.twse.com.tw/","https://www.tpex.org.tw/","https://eshop.twse.com.tw/")): raise ValueError("Official closure citation required")
