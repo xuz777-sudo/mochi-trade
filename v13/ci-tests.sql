@@ -4,7 +4,7 @@ insert into mochi_private.owners values ('00000000-0000-0000-0000-000000000001')
 set local role anon;
 do $$ begin
  if (public.mochi_shared_state()->>'schema_version')::int<>13 then raise exception 'snapshot missing'; end if;
- if has_table_privilege(current_user,'mochi_private.eod_account','UPDATE') then raise exception 'public update access'; end if;
+ if has_schema_privilege(current_user,'mochi_private','USAGE') then raise exception 'public update access'; end if;
  if has_function_privilege(current_user,'public.mochi_eod_queue(text,text,int,numeric,text)','EXECUTE') then raise exception 'anon order access'; end if;
 end $$;
 select public.mochi_guest('feed');
