@@ -99,7 +99,7 @@ begin
  return mochi_private.eod_view(a);
 end;$$;
 revoke all on function public.mochi_eod_state(),public.mochi_eod_queue(text,text,int),public.mochi_eod_settle(date,text,jsonb,text) from public,anon,authenticated;
-grant execute on function public.mochi_eod_state() to anon,authenticated;
+grant execute on function public.mochi_eod_state() to anon,authenticated,service_role;
 grant execute on function public.mochi_eod_queue(text,text,int) to authenticated;
 grant execute on function public.mochi_eod_settle(date,text,jsonb,text) to service_role;
 -- Disable previous manual-price owner endpoint after this migration, to avoid two official accounts.
