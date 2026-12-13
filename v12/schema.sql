@@ -66,7 +66,7 @@ begin
    if r.position is null then raise exception 'no position'; end if;
    if p_action in ('mark','close') then r.position:=jsonb_set(r.position,'{mark}',to_jsonb(p_price)); end if;
    delta:=((r.position->>'mark')::numeric-(r.position->>'entry')::numeric)*(r.position->>'qty')::numeric*case when r.position->>'side'='long' then 1 else -1 end;
-   r.mood:=greatest(5,least(100,75+round(delta/(r.position->>'reserve')::numeric*900)::int));
+   r.mood:=greatest(5,least(100,75+round(delta/(r.position->>'reserve')::numeric*900)))::int;
    msg:=case p_action when 'hold' then '主人決定留倉' when 'mark' then '主人更新測試價格' else '主人模擬平倉' end||' '||(r.position->>'symbol');
    if p_action='close' then r.cash:=r.cash+(r.position->>'reserve')::numeric+delta;r.realized:=r.realized+delta;r.position:=null; end if;
  end if;
