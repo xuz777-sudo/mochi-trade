@@ -1,0 +1,44 @@
+name: Mochi daily 60-second video
+on:
+  schedule:
+    - cron: '15 16 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'Taipei date YYYY-MM-DD (empty = yesterday)'
+        required: false
+        type: string
+  push:
+    paths:
+      - '.github/workflows/mochi-daily-video.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mochi-daily-video
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-cjk
+          python -m pip install Pillow==11.3.0
+      - name: Render and verify duration
+        env:
+          REQUEST_DAY: ${{ inputs.day }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            REQUEST_DAY=$(TZ=Asia/Taipei date +%F)
+          fi
+          python v16/render_daily.py "$REQUEST_DAY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mochi-daily-video
+          path: v16/output/
+          retention-days: 7
+          if-no-files-found: error
